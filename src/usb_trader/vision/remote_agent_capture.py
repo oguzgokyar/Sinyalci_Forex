@@ -22,6 +22,19 @@ class RemoteAgentSnapshotSource:
         self.device_id = device_id
         self.loop = loop or asyncio.get_event_loop()
 
+    async def grab_async(self, timeout: float = 20.0) -> np.ndarray:
+        res = await self.agent_hub.send_command(self.device_id, "SCREENCAP", timeout=timeout)
+        if not res.get("ok") or not res.get("image_b64"):
+            err = res.get("error", "Bilinmeyen screencap hatası")
+            raise RuntimeError(f"Uzak telefon ajanı ekran görüntüsü alamadı: {err}")
+
+        raw = base64.b64decode(res["image_b64"])
+        buf = np.frombuffer(raw, dtype=np.uint8)
+        frame = cv2.imdecode(buf, cv2.IMREAD_COLOR)
+        if frame is None:
+            raise RuntimeError("Uzak ekran görüntüsü çözülemedi (cv2.imdecode hatası)")
+        return frame
+
     def grab(self) -> np.ndarray:
         fut = asyncio.run_coroutine_threadsafe(
             self.agent_hub.send_command(self.device_id, "SCREENCAP", timeout=20.0),
