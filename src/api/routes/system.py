@@ -25,6 +25,7 @@ def _build_state(app) -> SystemStateOut:
 
     return SystemStateOut(
         kill_switch=db.get_setting("kill_switch") == "1",
+        dry_run=db.get_setting("dry_run") == "1",
         webhook_secret=db.get_setting("webhook_secret"),
         total_balance=round(sum(a["balance"] for a in accounts), 2),
         active_devices=sum(1 for d in devices if d["status"] == "ready"),

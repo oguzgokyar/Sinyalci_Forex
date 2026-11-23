@@ -51,13 +51,14 @@ def main() -> None:
     os.chdir(root)
     if str(root / "src") not in sys.path:
         sys.path.insert(0, str(root / "src"))
+    (root / "data").mkdir(parents=True, exist_ok=True)
     db = Database(root / "data" / "treader.db")
     bootstrap_defaults(db)
 
-    host = "127.0.0.1"
-    port = 8000
+    host = os.getenv("HOST", "0.0.0.0")
+    port = int(os.getenv("PORT", 8002))
     print(f"\n=======================================================")
-    print(f"  TREADER Admin Dashboard baslatiliyor...")
+    print(f"  SINYALCI FOREX Admin Dashboard baslatiliyor...")
     print(f"  URL: http://{host}:{port}")
     print(f"=======================================================\n")
 
