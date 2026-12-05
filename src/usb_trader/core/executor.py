@@ -33,6 +33,9 @@ class OrderLayout:
     sl_field: Optional[tuple[int, int]] = None
     tp_field: Optional[tuple[int, int]] = None
     quick_lot_buttons: Optional[dict[str, tuple[int, int]]] = None
+    buy_button_raised: Optional[tuple[int, int]] = None
+    sell_button_raised: Optional[tuple[int, int]] = None
+    keyboard_profile: Optional[dict[str, tuple[int, int]]] = None
 
 
 class TradeExecutor:
@@ -79,6 +82,14 @@ class TradeExecutor:
             await self._driver.tap_async(tx, ty, dwell_ms=dwell)
         else:
             await asyncio.to_thread(self._driver.tap, tx, ty, dwell)
+
+    def _type_digits(self, text: str) -> None:
+        """Type numeric string with organic human cadence (70-110ms per character)."""
+        import random
+        for ch in text:
+            self._driver.type_text(ch)
+            self._sleep(random.uniform(0.07, 0.11))
+        self._sleep(0.2)
 
     def _type_value(self, text: str) -> None:
         if hasattr(self._driver, "clear_and_type"):
@@ -165,7 +176,7 @@ class TradeExecutor:
                 self._driver.clear_and_type(lot_str)
             else:
                 self._driver.type_text(lot_str)
-            self._sleep(0.4)
+            self._sleep(0.25)
 
         # 3. Closed-loop OCR confirmation before entering SL/TP or pressing BUY/SELL
         verify_frame = self._frames.grab()
@@ -175,7 +186,7 @@ class TradeExecutor:
             self._cb.trigger_kill_switch("OCR lot verification mismatch")
             raise ExecutionAbortedError("Aborted before execution: lot size mismatch on screen")
 
-        # 4. Enter Stop Loss (SL) and Take Profit (TP) if provided
+        # 4. Enter Stop Loss (SL) and Take Profit (TP) directly with humanized flow
         sym_upper = signal.symbol.upper()
         is_fx = any(sym_upper.startswith(p) for p in ("EUR", "GBP", "AUD", "NZD", "USD", "CAD", "CHF")) and len(sym_upper.replace(".PRO", "").replace(".RAW", "").replace("#", "")) == 6
         is_jpy = "JPY" in sym_upper
@@ -185,6 +196,7 @@ class TradeExecutor:
                 sl_str = f"{signal.sl:.3f}" if is_jpy else f"{signal.sl:.5f}"
             else:
                 sl_str = f"{signal.sl:.2f}"
+            # Tap clean SL field directly (fresh order, already empty)
             self._human_tap(self._layout.sl_field)
             self._sleep(0.35)
             if hasattr(self._driver, "clear_and_type"):
@@ -214,15 +226,24 @@ class TradeExecutor:
         # 5. Execute humanized BUY or SELL tap
         target_btn = self._layout.buy_button if signal.side == "BUY" else self._layout.sell_button
         self._human_tap(target_btn)
-        self._sleep(1.5)
+        self._sleep(1.2)
 
         # 6. Confirm post-trade screen state (MUST NOT be ORDER_FORM)
         done_frame = self._frames.grab()
         done_state = self._classifier.classify(done_frame)
         self._cb.assert_safe(done_state)
         if done_state == MTState.ORDER_FORM:
-            # Check once more after a brief pause
-            self._sleep(1.0)
+            # If screen remained on ORDER_FORM, dismiss keyboard and try bottom resting button
+            kp = self._layout.keyboard_profile or {}
+            if "key_hide" in kp:
+                self._driver.tap(kp["key_hide"][0], kp["key_hide"][1], dwell_ms=80)
+            elif hasattr(self._driver, "dismiss_keyboard"):
+                self._driver.dismiss_keyboard()
+            self._sleep(0.4)
+
+            target_btn = self._layout.buy_button if signal.side == "BUY" else self._layout.sell_button
+            self._human_tap(target_btn)
+            self._sleep(1.2)
             done_frame2 = self._frames.grab()
             if self._classifier.classify(done_frame2) == MTState.ORDER_FORM:
                 raise ExecutionAbortedError("Emir MT5 tarafından reddedildi: Butona basıldıktan sonra ekran formda kaldı (SL/TP geçersiz veya spread genişlemiş olabilir)")

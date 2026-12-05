@@ -5,7 +5,7 @@
 
 set -e
 
-SERVER_URL="${1:-https://sinyalci.43.131.47.253.sslip.io}"
+SERVER_URL="${1:-https://lot.atolyehanem.com}"
 TOKEN="${2:-ca10b060c4732f375531d205cf08f14397d36ede}"
 DEVICE_ID="${3:-galaxy_a11}"
 MODEL="${4:-Galaxy-A11}"
@@ -52,7 +52,7 @@ cat << 'EOF' > start.sh
 termux-wake-lock 2>/dev/null || true
 adb connect 127.0.0.1:5555 2>/dev/null || true
 
-WS_URL="wss://sinyalci.43.131.47.253.sslip.io/ws/agent/galaxy_a11"
+WS_URL="wss://lot.atolyehanem.com/ws/agent/galaxy_a11"
 TOKEN="ca10b060c4732f375531d205cf08f14397d36ede"
 
 echo "================================================="

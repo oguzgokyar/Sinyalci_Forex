@@ -32,18 +32,18 @@ async def get_install_script(
     """Dynamic bash script for one-liner Termux setup.
     
     Usage:
-        curl -sSL https://YOUR_DOMAIN/api/agent/install.sh | bash
+        curl -sSL https://forex.atolyehanem.com/api/agent/install.sh | bash
     """
     db = request.app.state.db
     token = db.get_setting("agent_token", "")
-    vps_url = db.get_setting("vps_public_url", "").strip()
+    vps_url = db.get_setting("vps_public_url", "https://forex.atolyehanem.com").strip() or "https://forex.atolyehanem.com"
 
     # Determine base HTTP and WS urls
-    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
-    proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "http"
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or "forex.atolyehanem.com"
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "https"
     
     if vps_url:
-        # User defined an explicit VPS public URL in settings
+        # User defined an explicit canonical public URL in settings
         clean_vps = vps_url.rstrip("/")
         ws_scheme = "wss" if clean_vps.startswith("https") or clean_vps.startswith("wss") else "ws"
         clean_vps_host = clean_vps.replace("https://", "").replace("http://", "").replace("wss://", "").replace("ws://", "")
